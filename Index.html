@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="sw"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TIL HOTELS POS ONLINE</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial;background:#f3f5f7;color:#17202a}
+button,input,select{padding:10px;border:1px solid #ccd;border-radius:8px;margin:4px}
+button{background:#0b6b4f;color:#fff;border:0;cursor:pointer}.red{background:#b42318}.grey{background:#475467}.gold{background:#b7791f}
+#login{max-width:400px;margin:40px auto;background:#fff;padding:25px;border-radius:14px}
+#login input{width:95%}#app{display:none}
+.side{position:fixed;left:0;top:0;bottom:0;width:220px;background:#102a43;color:#fff;padding:15px;overflow:auto}
+.side button{display:block;width:100%;text-align:left;background:transparent}.side button:hover{background:#1d4e79}
+.main{margin-left:220px;padding:20px}.card{background:#fff;padding:16px;border-radius:12px;margin:12px 0;overflow:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.stat{background:#fff;padding:18px;border-radius:12px}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #eee;padding:8px;text-align:left}.low{color:#b42318;font-weight:bold}
+@media(max-width:700px){.side{position:static;width:100%}.main{margin:0}.side button{display:inline-block;width:auto}}
+</style></head><body>
+
+<div id="login"><h1>TIL HOTELS</h1><h3>POS Online Login</h3>
+<p><b>Hatua 1: Firebase</b></p>
+<input id="femail" value="damianinango807@gmail.com" placeholder="Email">
+<input id="fpass" type="password" placeholder="Password ya Firebase">
+<p><b>Hatua 2: Mfumo wa Hotel</b></p>
+<input id="u" placeholder="Username: admin">
+<input id="p" type="password" placeholder="Password: admin123">
+<button onclick="login()">Ingia Online</button>
+<p id="err" class="low"></p></div>
+
+<div id="app"><div class="side"><h2>TIL HOTELS</h2><p id="who"></p><p>🟢 Online</p>
+<div id="menu"></div><button onclick="logout()">Logout</button></div>
+<div class="main" id="main"></div></div>
+
+<script>
+firebase.initializeApp({
+apiKey:"AIzaSyAqVVKK0OadfmKXoxuLQfiu6t1t1Vhoj84",
+authDomain:"til-hotels-6b694.firebaseapp.com",
+projectId:"til-hotels-6b694",
+storageBucket:"til-hotels-6b694.firebasestorage.app",
+messagingSenderId:"245961350089",
+appId:"1:245961350089:web:87dd7f3a06def18b992618",
+measurementId:"G-DTV4KPLBEV"});
+const auth=firebase.auth(),cloud=firebase.firestore().collection("system").doc("main");
+
+const rooms=["202","203","205","301","302","303","304","305","401","402","403","404","405"];
+let db=JSON.parse(localStorage.getItem("til")||"null")||{
+users:[
+{username:"admin",password:"admin123",role:"Admin",name:"Admin"},
+{username:"manager",password:"1234",role:"Manager",name:"Manager"},
+{username:"director",password:"1234",role:"Director",name:"Director"},
+{username:"reception",password:"1234",role:"Reception",name:"Reception"},
+{username:"kitchen",password:"1234",role:"Kitchen",name:"Kitchen"},
+{username:"bar",password:"1234",role:"Bar",name:"Bar"},
+{username:"restaurant",password:"1234",role:"Restaurant",name:"Restaurant"},
+{username:"laundry",password:"1234",role:"Laundry",name:"Laundry"}],
+guests:[],charges:[],payments:[],stock:[],moves:[],expenses:[],staff:[],laundry:[],menu:[]};
+
+if(!db.menu||!db.menu.length)db.menu=[
+{id:"m1",cat:"Food",name:"Wali Nyama",price:8000},{id:"m2",cat:"Food",name:"Wali Kuku",price:10000},
+{id:"m3",cat:"Food",name:"Ugali Nyama",price:8000},{id:"m4",cat:"Food",name:"Chips Kuku",price:12000},
+{id:"m5",cat:"Drinks",name:"Soda",price:1500},{id:"m6",cat:"Drinks",name:"Maji 500ml",price:1000},
+{id:"m7",cat:"Drinks",name:"Juice",price:3000},{id:"m8",cat:"Drinks",name:"Bia",price:3000}];
+
+let me=null,page="Dashboard",cloudReady=false,saveTimer=null;
+const money=n=>"TZS "+Number(n||0).toLocaleString();
+const now=()=>new Date().toLocaleString(),iso=()=>new Date().toISOString();
+const id=()=>Date.now()+Math.random();
+const edit=()=>!["Manager","Director"].includes(me.role);
+const admin=()=>me.role==="Admin";
+const val=x=>document.getElementById(x).value;
+const num=x=>Number(val(x)||0),sum=a=>a.reduce((s,x)=>s+Number(x.amount||0),0);
+
+function save(){
+localStorage.setItem("til",JSON.stringify(db));
+if(!cloudReady)return;
+clearTimeout(saveTimer);
+saveTimer=setTimeout(()=>cloud.set({db:JSON.stringify(db),updated:iso()})
+.catch(e=>alert("Data haijahifadhiwa online: "+e.message)),500)}
+
+async function login(){
+err.textContent="Inaunganisha online...";
+try{
+await auth.signInWithEmailAndPassword(val("femail"),val("fpass"));
+let snap=await cloud.get();
+if(snap.exists&&snap.data().db)db=JSON.parse(snap.data().db);
+cloudReady=true;save();
+me=db.users.find(x=>x.username==val("u")&&x.password==val("p"));
+if(!me){err.textContent="Username au password ya mfumo si sahihi";return}
+document.getElementById("login").style.display="none";app.style.display="block";
+who.textContent=me.name+" ("+me.role+")";renderMenu();show("Dashboard");
+cloud.onSnapshot(s=>{
+if(!s.exists||!s.data().db)return;
+let fresh=JSON.parse(s.data().db);
+if(JSON.stringify(fresh)!=JSON.stringify(db)){
+db=fresh;localStorage.setItem("til",JSON.stringify(db));
+if(!["INPUT","SELECT","TEXTAREA"].includes(document.activeElement.tagName))show(page)}});
+}catch(e){err.textContent="Imeshindwa kuingia: "+e.message}}
+async function logout(){await auth.signOut();location.reload()}
+
+function pages(){
+if(admin()||["Manager","Director"].includes(me.role))
+return["Dashboard","Reception","Vyumba","Menu na Mauzo","Kitchen","Bar","Restaurant","Laundry","Ripoti","Matumizi","Admin Settings","Staff Payroll"];
+return{Reception:["Dashboard","Reception","Vyumba","Menu na Mauzo","Ripoti"],
+Kitchen:["Menu na Mauzo","Kitchen"],Bar:["Menu na Mauzo","Bar"],
+Restaurant:["Menu na Mauzo","Restaurant"],Laundry:["Laundry"]}[me.role]||["Dashboard"]}
+function renderMenu(){menu.innerHTML=pages().map(x=>`<button onclick="show('${x}')">${x}</button>`).join("")}
+function show(x){page=x;({Dashboard,Reception,Vyumba,["Menu na Mauzo"]:MenuPOS,
+Kitchen:()=>stockPage("Kitchen"),Bar:()=>stockPage("Bar"),Restaurant:()=>stockPage("Restaurant"),
+Laundry,Ripoti,Matumizi,["Admin Settings"]:Admin,["Staff Payroll"]:Payroll}[x]||Dashboard)()}
+function guestTotals(g){let total=sum(db.charges.filter(c=>c.guest==g.id));
+let paid=sum(db.payments.filter(c=>c.guest==g.id));return{total,paid,balance:total-paid}}
+
+function Dashboard(){
+let today=iso().slice(0,10),low=db.stock.filter(x=>x.qty<=5);
+main.innerHTML=`<h1>Dashboard ya TIL HOTELS</h1><div class="grid">
+<div class="stat">Vyumba vilivyojaa<h2>${db.guests.filter(g=>g.status=="Ndani").length}/13</h2></div>
+<div class="stat">Malipo ya leo<h2>${money(sum(db.payments.filter(x=>(x.iso||"").startsWith(today))))}</h2></div>
+<div class="stat">Malipo yote<h2>${money(sum(db.payments))}</h2></div>
+<div class="stat">Madeni<h2>${money(db.guests.reduce((s,g)=>s+guestTotals(g).balance,0))}</h2></div>
+<div class="stat">Matumizi<h2>${money(sum(db.expenses))}</h2></div>
+<div class="stat">Stock alert<h2>${low.length}</h2></div></div>
+<div class="card"><h3>Stock inayokaribia kuisha</h3>
+${low.map(x=>`<p class="low">${x.dept}: ${x.name} imebaki ${x.qty}</p>`).join("")||"Hakuna"}</div>`}
+
+function Reception(){
+main.innerHTML=`<h1>Reception: Guest Registration</h1>
+${edit()?`<div class="card"><input id="gname" placeholder="Jina kamili">
+<input id="gphone" placeholder="Simu"><input id="gcountry" placeholder="Nchi">
+<select id="groom">${rooms.map(r=>`<option>${r}</option>`).join("")}</select>
+<input id="gpeople" type="number" value="1" min="1">
+<label>Kuingia <input id="gin" type="date"></label>
+<label>Kutoka <input id="gout" type="date"></label>
+<input id="gpaid" type="number" placeholder="Amelipa">
+<select id="gmethod"><option>Cash</option><option>T-Pesa</option><option>M-Pesa</option><option>Bank</option></select>
+<button onclick="addGuest()">Sajili Mgeni</button></div>`:""}
+<div class="card"><table><tr><th>Mgeni</th><th>Chumba</th><th>Aina</th><th>Tarehe</th><th>Jumla</th><th>Amelipa</th><th>Balance</th><th></th></tr>
+${db.guests.map(g=>{let t=guestTotals(g);return`<tr><td>${g.name}<br>${g.phone}<br>${g.country}</td>
+<td>${g.room}</td><td>${g.type}</td><td>${g.in} mpaka ${g.out}<br>${g.status}</td>
+<td>${money(t.total)}</td><td>${money(t.paid)}</td><td><b>${money(t.balance)}</b></td>
+<td><button onclick="folio('${g.id}')">Akaunti</button>
+<button class="gold" onclick="receiptGuest('${g.id}')">Risiti</button>
+${admin()?`<button class="red" onclick="del('guests','${g.id}')">Futa</button>`:""}</td></tr>`}).join("")}
+</table></div>`}
+function addGuest(){
+let room=val("groom"),people=num("gpeople"),single=["301","302"].includes(room);
+let rate=single?50000:(people>=2?75000:60000);
+let nights=Math.max(1,Math.round((new Date(val("gout"))-new Date(val("gin")))/86400000)||1);
+let g={id:id(),name:val("gname"),phone:val("gphone"),country:val("gcountry"),room,people,
+type:single?"Single":(people>=2?"Double Standard":"Deluxe"),in:val("gin"),out:val("gout"),status:"Ndani"};
+db.guests.push(g);
+db.charges.push({id:id(),guest:g.id,cat:"Room",desc:`Malazi ${nights} usiku x ${money(rate)}`,amount:rate*nights,by:me.name,date:now(),iso:iso()});
+if(num("gpaid"))db.payments.push({id:id(),guest:g.id,amount:num("gpaid"),method:val("gmethod"),by:me.name,date:now(),iso:iso()});
+save();Reception()}
+function folio(gid){let g=db.guests.find(x=>x.id==gid),t=guestTotals(g);
+let cats=admin()?["Room","Food","Drinks","Laundry"]:{Reception:["Room"],Kitchen:["Food"],Bar:["Drinks"],Restaurant:["Food"],Laundry:["Laundry"]}[me.role]||[];
+main.innerHTML=`<button class="grey" onclick="show('Reception')">Rudi</button>
+<h1>Akaunti ya ${g.name}</h1><div class="card">Chumba ${g.room} | ${g.type}<br>
+Jumla: <b>${money(t.total)}</b><br>Amelipa: <b>${money(t.paid)}</b><br>Balance: <b>${money(t.balance)}</b><br>
+<button class="gold" onclick="receiptGuest('${gid}')">Chapisha Risiti</button></div>
+${edit()&&cats.length?`<div class="card"><h3>Ongeza Gharama</h3>
+<select id="ccat">${cats.map(c=>`<option>${c}</option>`).join("")}</select>
+<input id="cdesc" placeholder="Maelezo"><input id="camt" type="number" placeholder="Kiasi">
+<button onclick="addCharge('${gid}')">Ongeza</button></div>`:""}
+${edit()?`<div class="card"><h3>Pokea Malipo</h3><input id="pamt" type="number" placeholder="Kiasi">
+<select id="pmethod"><option>Cash</option><option>T-Pesa</option><option>M-Pesa</option><option>Bank</option></select>
+<button onclick="addPayment('${gid}')">Hifadhi</button>
+<button class="grey" onclick="checkout('${gid}')">Check Out</button></div>`:""}
+<div class="card"><h3>Gharama</h3>${db.charges.filter(c=>c.guest==gid).map(c=>`<p>${c.date} | ${c.cat} | ${c.desc} | <b>${money(c.amount)}</b> | ${c.by}</p>`).join("")}</div>
+<div class="card"><h3>Malipo</h3>${db.payments.filter(c=>c.guest==gid).map(c=>`<p>${c.date} | ${c.method} | <b>${money(c.amount)}</b> | ${c.by}</p>`).join("")}</div>`}
+function addCharge(gid){db.charges.push({id:id(),guest:gid,cat:val("ccat"),desc:val("cdesc"),amount:num("camt"),by:me.name,date:now(),iso:iso()});save();folio(gid)}
+function addPayment(gid){db.payments.push({id:id(),guest:gid,amount:num("pamt"),method:val("pmethod"),by:me.name,date:now(),iso:iso()});save();folio(gid)}
+function checkout(gid){db.guests.find(g=>g.id==gid).status="Ametoka";save();folio(gid)}
+
+function Vyumba(){main.innerHTML=`<h1>Vyumba 13</h1><div class="grid">${rooms.map(r=>{
+let g=db.guests.find(x=>x.room==r&&x.status=="Ndani");
+return`<div class="stat"><h2>${r}</h2>${["301","302"].includes(r)?"Single 50,000":"Deluxe 60,000 / Double 75,000"}
+<p>${g?"🔴 "+g.name:"🟢 Tupu / Tayari"}</p></div>`}).join("")}</div>`}
+
+function MenuPOS(){
+let allowed=admin()||["Manager","Director","Reception"].includes(me.role)?db.menu:
+db.menu.filter(x=>me.role=="Bar"?x.cat=="Drinks":x.cat=="Food");
+main.innerHTML=`<h1>Menu na Mauzo</h1>
+${admin()?`<div class="card"><h3>Sehemu ya Kuweka Menu</h3>
+<select id="mcat"><option>Food</option><option>Drinks</option></select>
+<input id="mname" placeholder="Jina"><input id="mprice" type="number" placeholder="Bei">
+<button onclick="addMenu()">Ongeza Menu</button></div>`:""}
+<div class="card"><h3>Uza</h3>
+<select id="saleitem">${allowed.map(x=>`<option value="${x.id}">${x.cat}: ${x.name} - ${money(x.price)}</option>`).join("")}</select>
+<input id="saleqty" type="number" value="1" min="1">
+<select id="saleguest"><option value="">Mteja wa nje: alipe sasa</option>
+${db.guests.filter(g=>g.status=="Ndani").map(g=>`<option value="${g.id}">${g.name} - Chumba ${g.room}</option>`).join("")}</select>
+<select id="salemethod"><option>Cash</option><option>T-Pesa</option><option>M-Pesa</option><option>Bank</option></select>
+${edit()?`<button onclick="sellMenu()">Uza na Toa Risiti</button>`:""}</div>
+<div class="grid">${allowed.map(x=>`<div class="stat"><b>${x.cat}</b><h3>${x.name}</h3>${money(x.price)}
+${admin()?`<br><button class="red" onclick="delMenu('${x.id}')">Futa</button>`:""}</div>`).join("")}</div>`}
+function addMenu(){db.menu.push({id:id(),cat:val("mcat"),name:val("mname"),price:num("mprice")});save();MenuPOS()}
+function delMenu(i){db.menu=db.menu.filter(x=>x.id!=i);save();MenuPOS()}
+function sellMenu(){
+let item=db.menu.find(x=>x.id==val("saleitem")),qty=num("saleqty"),total=item.price*qty,gid=val("saleguest")||null;
+let method=val("salemethod");
+let charge={id:id(),guest:gid,cat:item.cat,desc:item.name+" x "+qty,amount:total,by:me.name,date:now(),iso:iso()};
+db.charges.push(charge);
+let dept=item.cat=="Drinks"?"Bar":"Kitchen";
+let st=db.stock.find(x=>x.dept==dept&&x.name.toLowerCase()==item.name.toLowerCase());
+if(st&&st.qty>=qty){st.qty-=qty;db.moves.push({dept,type:"OUT",name:st.name,qty,reason:"Imeuzwa",by:me.name,date:now()})}
+if(!gid)db.payments.push({id:id(),guest:null,amount:total,method,by:me.name,date:now(),iso:iso(),desc:charge.desc});
+save();receiptSale(charge,gid,method);MenuPOS()}
+
+function printReceipt(title,body){
+let w=window.open("","_blank","width=420,height=700");
+w.document.write(`<html><head><style>body{font-family:monospace;width:300px;margin:auto;padding:15px}
+h2,h3{text-align:center}hr{border-top:1px dashed #000}.row{display:flex;justify-content:space-between}</style></head>
+<body><h2>TIL HOTELS</h2><h3>${title}</h3><p>${now()}</p><hr>${body}<hr>
+<p style="text-align:center">Asante kwa kutuchagua<br>Karibu tena</p>
+<script>window.print()<\/script></body></html>`);w.document.close()}
+function receiptGuest(gid){let g=db.guests.find(x=>x.id==gid),t=guestTotals(g);
+printReceipt("Guest Bill",`<p>Mgeni: ${g.name}<br>Simu: ${g.phone}<br>Chumba: ${g.room} (${g.type})<br>
+Kuingia: ${g.in}<br>Kutoka: ${g.out}</p><hr>`+
+db.charges.filter(c=>c.guest==gid).map(c=>`<div class="row"><span>${c.cat}: ${c.desc}</span><b>${money(c.amount)}</b></div>`).join("")+
+`<hr><div class="row"><span>Jumla</span><b>${money(t.total)}</b></div>
+<div class="row"><span>Amelipa</span><b>${money(t.paid)}</b></div>
+<div class="row"><span>Balance</span><b>${money(t.balance)}</b></div>`)}
+function receiptSale(c,gid,method){let g=db.guests.find(x=>x.id==gid);
+printReceipt("Sales Receipt",`<p>${g?"Mgeni: "+g.name+"<br>Chumba: "+g.room:"Mteja wa nje"}</p>
+<div class="row"><span>${c.desc}</span><b>${money(c.amount)}</b></div>
+<p>${gid?"Imeongezwa kwenye akaunti ya mgeni":"Imelipwa: "+method}<br>Muuzaji: ${me.name}</p>`)}
+
+function stockPage(dept){
+let items=db.stock.filter(x=>x.dept==dept);
+main.innerHTML=`<h1>${dept} Stock</h1>
+${edit()?`<div class="card"><h3>Stock In</h3><input id="sname" placeholder="Bidhaa">
+<input id="sqty" type="number" placeholder="Kiasi"><input id="sbuy" type="number" placeholder="Bei kununua">
+<input id="ssell" type="number" placeholder="Bei kuuza">
+<button onclick="stockIn('${dept}')">Ingiza</button></div>
+<div class="card"><h3>Stock Out</h3>
+<select id="outitem">${items.map(x=>`<option value="${x.id}">${x.name} (${x.qty})</option>`).join("")}</select>
+<input id="outqty" type="number" placeholder="Kiasi"><input id="outreason" placeholder="Sababu">
+<select id="outguest"><option value="">Hakuna mgeni</option>
+${db.guests.filter(g=>g.status=="Ndani").map(g=>`<option value="${g.id}">${g.name} - ${g.room}</option>`).join("")}</select>
+<button onclick="stockOut('${dept}')">Toa Stock</button></div>`:""}
+<div class="card"><table><tr><th>Bidhaa</th><th>Kiasi</th><th>Bei kununua</th><th>Bei kuuza</th></tr>
+${items.map(x=>`<tr class="${x.qty<=5?"low":""}"><td>${x.name}</td><td>${x.qty}</td><td>${money(x.buy)}</td><td>${money(x.sell)}</td></tr>`).join("")}</table></div>
+<div class="card"><h3>Historia</h3>${db.moves.filter(x=>x.dept==dept).slice().reverse().map(x=>
+`<p>${x.date} | ${x.type} | ${x.name} | ${x.qty} | ${x.reason||""} | ${x.by}</p>`).join("")}</div>`}
+function stockIn(dept){let x=db.stock.find(s=>s.dept==dept&&s.name.toLowerCase()==val("sname").toLowerCase());
+if(!x){x={id:id(),dept,name:val("sname"),qty:0,buy:num("sbuy"),sell:num("ssell")};db.stock.push(x)}
+x.qty+=num("sqty");x.buy=num("sbuy");x.sell=num("ssell");
+db.moves.push({dept,type:"IN",name:x.name,qty:num("sqty"),reason:"Manunuzi "+money(num("sbuy")),by:me.name,date:now()});
+save();stockPage(dept)}
+function stockOut(dept){let x=db.stock.find(s=>s.id==val("outitem"));if(!x)return;
+let q=num("outqty");if(q>x.qty)return alert("Stock haitoshi");x.qty-=q;
+db.moves.push({dept,type:"OUT",name:x.name,qty:q,reason:val("outreason"),by:me.name,date:now()});
+if(val("outguest"))db.charges.push({id:id(),guest:val("outguest"),cat:dept=="Bar"?"Drinks":"Food",
+desc:x.name+" x "+q,amount:x.sell*q,by:me.name,date:now(),iso:iso()});
+save();stockPage(dept)}
+
+function Laundry(){main.innerHTML=`<h1>Laundry na Usafi</h1>
+${edit()?`<div class="card"><input id="lclean" type="number" placeholder="Vilivyosafishwa">
+<input id="lout" type="number" placeholder="Vilivyotoka watu">
+<input id="lready" type="number" placeholder="Tayari kuingia">
+<input id="lrooms" placeholder="Namba za vyumba">
+<button onclick="addLaundry()">Hifadhi</button></div>
+<div class="card"><h3>Gharama ya kufua</h3>
+<select id="lguest">${db.guests.filter(g=>g.status=="Ndani").map(g=>`<option value="${g.id}">${g.name} - ${g.room}</option>`).join("")}</select>
+<input id="ldesc" placeholder="Maelezo"><input id="lamt" type="number" placeholder="Kiasi">
+<button onclick="laundryCharge()">Ongeza kwa mgeni</button></div>`:""}
+<div class="card">${db.laundry.slice().reverse().map(x=>`<p>${x.date} | Safi: ${x.clean} | Vimetoka: ${x.out} | Tayari: ${x.ready} | ${x.rooms} | ${x.by}</p>`).join("")}</div>`}
+function addLaundry(){db.laundry.push({clean:num("lclean"),out:num("lout"),ready:num("lready"),rooms:val("lrooms"),by:me.name,date:now()});save();Laundry()}
+function laundryCharge(){db.charges.push({id:id(),guest:val("lguest"),cat:"Laundry",desc:val("ldesc"),amount:num("lamt"),by:me.name,date:now(),iso:iso()});save();alert("Imeongezwa")}
+
+function Ripoti(){
+let today=iso().slice(0,10);
+main.innerHTML=`<h1>Ripoti</h1><div class="card">
+<label>Siku <input id="rday" type="date" value="${today}"></label>
+<button onclick="makeReport('Ripoti ya '+val('rday'),val('rday'))">Ripoti ya Siku</button>
+<label>Mwezi <input id="rmonth" type="month" value="${today.slice(0,7)}"></label>
+<button onclick="makeReport('Ripoti ya '+val('rmonth'),val('rmonth'))">Ripoti ya Mwezi</button>
+<button class="gold" onclick="window.print()">Chapisha</button></div><div id="report"></div>`;
+makeReport("Ripoti ya "+today,today)}
+function makeReport(title,prefix){
+let charges=db.charges.filter(x=>(x.iso||"").startsWith(prefix));
+let payments=db.payments.filter(x=>(x.iso||"").startsWith(prefix));
+let expenses=db.expenses.filter(x=>(x.iso||"").startsWith(prefix));
+report.innerHTML=`<h2>${title}</h2><div class="grid">
+${["Room","Food","Drinks","Laundry"].map(c=>`<div class="stat">${c}<h2>${money(sum(charges.filter(x=>x.cat==c)))}</h2></div>`).join("")}
+<div class="stat">Mauzo yote<h2>${money(sum(charges))}</h2></div>
+<div class="stat">Imepokelewa<h2>${money(sum(payments))}</h2></div>
+<div class="stat">Matumizi<h2>${money(sum(expenses))}</h2></div>
+<div class="stat">Imebaki<h2>${money(sum(payments)-sum(expenses))}</h2></div></div>
+<div class="card"><h3>Malipo kwa njia</h3>
+${["Cash","T-Pesa","M-Pesa","Bank"].map(m=>`<p>${m}: <b>${money(sum(payments.filter(x=>x.method==m)))}</b></p>`).join("")}</div>
+<div class="card"><h3>Mauzo kwa mfanyakazi</h3>
+${[...new Set(charges.map(x=>x.by))].map(n=>`<p>${n}: <b>${money(sum(charges.filter(x=>x.by==n)))}</b></p>`).join("")||"Hakuna"}</div>
+<div class="card">${charges.map(c=>{let g=db.guests.find(x=>x.id==c.guest);
+return`<p>${c.date} | ${c.cat} | ${g?g.name+" Chumba "+g.room:"Mteja wa nje"} | ${c.desc} | <b>${money(c.amount)}</b> | ${c.by}</p>`}).join("")}</div>`}
+
+function Matumizi(){main.innerHTML=`<h1>Matumizi</h1>
+${edit()?`<div class="card"><input id="edesc" placeholder="Matumizi">
+<input id="eamt" type="number" placeholder="Kiasi">
+<button onclick="addExpense()">Hifadhi</button></div>`:""}
+<div class="card"><h3>Jumla: ${money(sum(db.expenses))}</h3>
+${db.expenses.slice().reverse().map(x=>`<p>${x.date} | ${x.desc} | <b>${money(x.amount)}</b> | ${x.by}</p>`).join("")}</div>`}
+function addExpense(){db.expenses.push({id:id(),desc:val("edesc"),amount:num("eamt"),by:me.name,date:now(),iso:iso()});save();Matumizi()}
+
+function Admin(){main.innerHTML=`<h1>Admin Settings: Staff na Login</h1>
+${admin()?`<div class="card"><input id="aname" placeholder="Jina">
+<input id="auser" placeholder="Username"><input id="apass" placeholder="Password">
+<select id="arole"><option>Reception</option><option>Kitchen</option><option>Bar</option>
+<option>Restaurant</option><option>Laundry</option><option>Manager</option><option>Director</option><option>Admin</option></select>
+<button onclick="addUser()">Mpe Access</button></div>`:"<p>Unaweza kuona tu.</p>"}
+<div class="card"><table><tr><th>Jina</th><th>Username</th><th>Password</th><th>Role</th><th></th></tr>
+${db.users.map(x=>`<tr><td>${x.name}</td><td>${x.username}</td><td>${admin()?x.password:"****"}</td><td>${x.role}</td>
+<td>${admin()&&x.username!="admin"?`<button class="red" onclick="delUser('${x.username}')">Futa</button>`:""}</td></tr>`).join("")}
+</table></div>`}
+function addUser(){db.users.push({name:val("aname"),username:val("auser"),password:val("apass"),role:val("arole")});save();Admin()}
+function delUser(u){db.users=db.users.filter(x=>x.username!=u);save();Admin()}
+
+function Payroll(){main.innerHTML=`<h1>Staff Payroll na Bonus</h1>
+${admin()?`<div class="card"><input id="stname" placeholder="Jina">
+<input id="stdept" placeholder="Idara"><input id="stsalary" type="number" placeholder="Mshahara">
+<input id="stbonus" type="number" placeholder="Bonus">
+<input id="stdeduct" type="number" placeholder="Makato">
+<button onclick="addStaff()">Ongeza</button></div>`:""}
+<div class="card"><table><tr><th>Jina</th><th>Idara</th><th>Mshahara</th><th>Bonus</th><th>Makato</th><th>Net</th></tr>
+${db.staff.map(x=>`<tr><td>${x.name}</td><td>${x.dept}</td><td>${money(x.salary)}</td>
+<td>${money(x.bonus)}</td><td>${money(x.deduct)}</td><td><b>${money(x.salary+x.bonus-x.deduct)}</b></td></tr>`).join("")}
+</table><h3>Jumla: ${money(db.staff.reduce((s,x)=>s+x.salary+x.bonus-x.deduct,0))}</h3></div>`}
+function addStaff(){db.staff.push({id:id(),name:val("stname"),dept:val("stdept"),salary:num("stsalary"),bonus:num("stbonus"),deduct:num("stdeduct")});save();Payroll()}
+function del(k,i){db[k]=db[k].filter(x=>x.id!=i);save();show(page)}
+</script></body></html>
